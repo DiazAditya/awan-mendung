@@ -943,6 +943,7 @@
     // =========================================================================
     const audioManager = {
       suaraAktif: true,
+      autoplayTertahan: false,
       ctx: null,
       sfxGain: null,
       rainGain: null,
@@ -1105,9 +1106,11 @@
           return;
         }
 
+        const sedangFadeIn = selisih > 0;
         this.fadeTimer = setInterval(() => {
           const progres = clamp((performance.now() - waktuMulai) / durasiMs, 0, 1);
-          this.volumeSaatIni = awalVolume + selisih * progres;
+          const kurva = sedangFadeIn ? 1 - Math.pow(1 - progres, 2) : progres;
+          this.volumeSaatIni = awalVolume + selisih * kurva;
           if (this.musik) {
             this.musik.volume = clamp(this.volumeSaatIni, 0, 1);
           }
@@ -1138,8 +1141,10 @@
         if (this.musik && this.musikTersedia) {
           try {
             if (!this.musik.paused) {
+              this.autoplayTertahan = false;
               this.lepasPembukaAutoplay();
               this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
+              perbaruiTombolSuara();
               return;
             }
             this.musik.volume = clamp(this.volumeSaatIni, 0, 1);
@@ -1147,7 +1152,9 @@
             if (janjiPlay && typeof janjiPlay.then === "function") {
               janjiPlay
                 .then(() => {
+                  this.autoplayTertahan = false;
                   this.lepasPembukaAutoplay();
+                  perbaruiTombolSuara();
                   if (this.suaraAktif) {
                     this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
                   }
@@ -1155,14 +1162,20 @@
                 .catch(() => {
                   // Jika browser menahan autoplay saat halaman baru dibuka,
                   // aktifkan otomatis begitu pengguna menyentuh/mengetuk layar
+                  this.autoplayTertahan = true;
                   this.pasangPembukaAutoplay();
+                  perbaruiTombolSuara();
                 });
             } else {
+              this.autoplayTertahan = false;
               this.lepasPembukaAutoplay();
+              perbaruiTombolSuara();
               this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
             }
           } catch (_) {
+            this.autoplayTertahan = true;
             this.pasangPembukaAutoplay();
+            perbaruiTombolSuara();
           }
         }
       },
@@ -1170,8 +1183,10 @@
       lepasPembukaAutoplay() {
         if (!this.menungguGesturPertama || !this._pembukaFn) return;
         this.menungguGesturPertama = false;
-        document.removeEventListener("pointerdown", this._pembukaFn, true);
-        document.removeEventListener("keydown", this._pembukaFn, true);
+        const daftarEvent = ["pointerup", "touchend", "mousedown", "click", "keydown"];
+        daftarEvent.forEach((ev) => {
+          document.removeEventListener(ev, this._pembukaFn, true);
+        });
         this._pembukaFn = null;
       },
 
@@ -1188,17 +1203,17 @@
             return;
           }
           this.nyalakanSuara();
-          if (this.ctx && this.ctx.state === "running" && (!this.musik || !this.musikTersedia || !this.musik.paused)) {
-            this.lepasPembukaAutoplay();
-          }
         };
 
-        document.addEventListener("pointerdown", this._pembukaFn, true);
-        document.addEventListener("keydown", this._pembukaFn, true);
+        const daftarEvent = ["pointerup", "touchend", "mousedown", "click", "keydown"];
+        daftarEvent.forEach((ev) => {
+          document.addEventListener(ev, this._pembukaFn, { capture: true, passive: true });
+        });
       },
 
       matikanSuara() {
         this.suaraAktif = false;
+        this.autoplayTertahan = false;
         this.lepasPembukaAutoplay();
 
         if (this.ctx && this.sfxGain) {
@@ -1239,7 +1254,13 @@
       btnSuara.setAttribute("aria-label", aktif ? "Matikan suara dan musik latar" : "Nyalakan suara dan musik latar");
       ikonMati.style.display = aktif ? "none" : "block";
       ikonNyala.style.display = aktif ? "block" : "none";
-      labelSuara.textContent = aktif ? "Suara nyala" : "Suara mati";
+      if (!aktif) {
+        labelSuara.textContent = "Suara mati";
+      } else if (audioManager.autoplayTertahan) {
+        labelSuara.textContent = "Ketuk untuk musik";
+      } else {
+        labelSuara.textContent = "Suara nyala";
+      }
     }
 
     btnSuara.addEventListener("click", () => {
@@ -1721,7 +1742,6 @@
     // EVENT POINTER (MENDUKUNG TOUCH & MOUSE SECARA HALUS)
     // =========================================================================
     elAwanInteraksi.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
       state.sedangMenekan = true;
       state.sedangMengelus = false;
       state.pointerIdAktif = e.pointerId;

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Awan Mendung Jadi Cerah</title>
+  <title>Genki Dashite yo!</title>
 
   <!-- Font Nunito dari Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -196,10 +197,21 @@
       stroke-dashoffset: 0;
     }
 
-    .pelangi-svg.tampil .busur-2 { transition-delay: 0.08s; }
-    .pelangi-svg.tampil .busur-3 { transition-delay: 0.16s; }
-    .pelangi-svg.tampil .busur-4 { transition-delay: 0.24s; }
-    .pelangi-svg.tampil .busur-5 { transition-delay: 0.32s; }
+    .pelangi-svg.tampil .busur-2 {
+      transition-delay: 0.08s;
+    }
+
+    .pelangi-svg.tampil .busur-3 {
+      transition-delay: 0.16s;
+    }
+
+    .pelangi-svg.tampil .busur-4 {
+      transition-delay: 0.24s;
+    }
+
+    .pelangi-svg.tampil .busur-5 {
+      transition-delay: 0.32s;
+    }
 
     .matahari-wrap {
       position: absolute;
@@ -220,8 +232,13 @@
     }
 
     @keyframes putarPelan {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+      from {
+        transform: rotate(0deg);
+      }
+
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     /* Burung kecil lewat di tahap tersenyum */
@@ -261,15 +278,19 @@
       0% {
         transform: translate3d(-10vw, 12px, 0) scale(0.95);
       }
+
       25% {
         transform: translate3d(25vw, -8px, 0) scale(1);
       }
+
       50% {
         transform: translate3d(55vw, 6px, 0) scale(0.96);
       }
+
       75% {
         transform: translate3d(85vw, -10px, 0) scale(1);
       }
+
       100% {
         transform: translate3d(115vw, 4px, 0) scale(0.95);
       }
@@ -336,9 +357,12 @@
     }
 
     @keyframes awanMelayang {
-      0%, 100% {
+
+      0%,
+      100% {
         transform: translateY(0px);
       }
+
       50% {
         transform: translateY(-9px);
       }
@@ -476,6 +500,7 @@
 
     /* Hormati prefers-reduced-motion */
     @media (prefers-reduced-motion: reduce) {
+
       .awan-napas,
       .matahari-sinar,
       .burung {
@@ -492,6 +517,7 @@
     }
   </style>
 </head>
+
 <body>
   <!-- Kanvas hujan di belakang awan -->
   <canvas id="canvas-hujan" class="canvas-layer" aria-hidden="true"></canvas>
@@ -512,15 +538,18 @@
   <!-- Bar atas: judul & tombol speaker -->
   <header class="top-bar">
     <h1 class="judul-game">Awan Mendung Jadi Cerah</h1>
-    <button id="btn-suara" class="btn-suara aktif" type="button" aria-pressed="true" aria-label="Matikan suara dan musik latar">
+    <button id="btn-suara" class="btn-suara aktif" type="button" aria-pressed="true"
+      aria-label="Matikan suara dan musik latar">
       <!-- Ikon speaker mati -->
-      <svg id="ikon-suara-mati" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: none;" aria-hidden="true">
+      <svg id="ikon-suara-mati" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round" style="display: none;" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
         <line x1="22" y1="9" x2="16" y2="15" />
         <line x1="16" y1="9" x2="22" y2="15" />
       </svg>
       <!-- Ikon speaker menyala (default aktif) -->
-      <svg id="ikon-suara-nyala" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg id="ikon-suara-nyala" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
         <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
         <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -567,7 +596,8 @@
       <!-- Karakter awan SVG -->
       <div class="awan-stage">
         <div class="awan-napas">
-          <div id="awan-interaksi" class="awan-interaksi" role="button" tabindex="0" aria-label="Awan mendung, ketuk atau elus untuk membuatnya tenang">
+          <div id="awan-interaksi" class="awan-interaksi" role="button" tabindex="0"
+            aria-label="Awan mendung, ketuk atau elus untuk membuatnya tenang">
             <svg id="awan-svg" class="awan-svg" viewBox="0 0 280 210">
               <defs>
                 <linearGradient id="grad-awan" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -577,9 +607,7 @@
               </defs>
 
               <!-- Bentuk badan awan bulat gemuk -->
-              <path
-                id="badan-awan"
-                d="M 74 162
+              <path id="badan-awan" d="M 74 162
                    C 40 162, 22 140, 26 114
                    C 29 94, 46 81, 66 80
                    C 68 50, 94 30, 126 32
@@ -587,19 +615,11 @@
                    C 214 40, 236 58, 236 82
                    C 254 88, 262 110, 254 132
                    C 246 154, 224 162, 198 162
-                   Z"
-                fill="url(#grad-awan)"
-              />
+                   Z" fill="url(#grad-awan)" />
 
               <!-- Sorotan lembut di bagian atas awan -->
-              <path
-                d="M 86 58 C 102 42, 128 40, 145 48"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="6"
-                stroke-linecap="round"
-                opacity="0.26"
-              />
+              <path d="M 86 58 C 102 42, 128 40, 145 48" fill="none" stroke="#ffffff" stroke-width="6"
+                stroke-linecap="round" opacity="0.26" />
 
               <!-- Pipi merona pastel -->
               <g id="pipi-merona" opacity="0">
@@ -630,31 +650,30 @@
                       <circle cx="4.2" cy="4.2" r="2.1" fill="#ffffff" opacity="0.88" />
                     </g>
                     <!-- Kelopak sayu untuk tahap murung -->
-                    <path id="kelopak-kanan" d="M -14 -13 L 14 -13 L 14 -7 Q 0 -1 -14 -3 Z" fill="#717c8f" opacity="1" />
+                    <path id="kelopak-kanan" d="M -14 -13 L 14 -13 L 14 -7 Q 0 -1 -14 -3 Z" fill="#717c8f"
+                      opacity="1" />
                   </g>
                 </g>
 
                 <!-- Mata memejam nyaman saat dielus -->
                 <g id="mata-pejam" opacity="0">
-                  <path d="M 96 102 Q 108 112 120 102" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
-                  <path d="M 160 102 Q 172 112 184 102" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                  <path d="M 96 102 Q 108 112 120 102" fill="none" stroke="#2a3145" stroke-width="3.6"
+                    stroke-linecap="round" />
+                  <path d="M 160 102 Q 172 112 184 102" fill="none" stroke="#2a3145" stroke-width="3.6"
+                    stroke-linecap="round" />
                 </g>
 
                 <!-- Mata tertawa geli -->
                 <g id="mata-geli" opacity="0">
-                  <path d="M 97 104 Q 108 93 119 104" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
-                  <path d="M 161 104 Q 172 93 183 104" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                  <path d="M 97 104 Q 108 93 119 104" fill="none" stroke="#2a3145" stroke-width="3.6"
+                    stroke-linecap="round" />
+                  <path d="M 161 104 Q 172 93 183 104" fill="none" stroke="#2a3145" stroke-width="3.6"
+                    stroke-linecap="round" />
                 </g>
 
                 <!-- Mulut ekspresif -->
-                <path
-                  id="mulut-awan"
-                  d="M 126 128 Q 140 118 154 128"
-                  fill="none"
-                  stroke="#2a3145"
-                  stroke-width="3.8"
-                  stroke-linecap="round"
-                />
+                <path id="mulut-awan" d="M 126 128 Q 140 118 154 128" fill="none" stroke="#2a3145" stroke-width="3.8"
+                  stroke-linecap="round" />
               </g>
             </svg>
           </div>
@@ -967,7 +986,7 @@
           this.mulaiSuaraHujan();
         }
         if (this.ctx && this.ctx.state === "suspended") {
-          this.ctx.resume().catch(() => {});
+          this.ctx.resume().catch(() => { });
         }
       },
 
@@ -1193,7 +1212,7 @@
             if (!this.suaraAktif && this.musik) {
               try {
                 this.musik.pause();
-              } catch (_) {}
+              } catch (_) { }
             }
           });
         }
@@ -1236,23 +1255,23 @@
         if (audioManager.musik && audioManager.musikTersedia) {
           try {
             audioManager.musik.pause();
-          } catch (_) {}
+          } catch (_) { }
         }
         if (audioManager.ctx && audioManager.ctx.state === "running") {
-          audioManager.ctx.suspend().catch(() => {});
+          audioManager.ctx.suspend().catch(() => { });
         }
       } else {
         if (audioManager.ctx && audioManager.ctx.state === "suspended") {
-          audioManager.ctx.resume().catch(() => {});
+          audioManager.ctx.resume().catch(() => { });
         }
         if (audioManager.musik && audioManager.musikTersedia) {
           try {
             const p = audioManager.musik.play();
             if (p && typeof p.catch === "function") {
-              p.catch(() => {});
+              p.catch(() => { });
             }
             audioManager.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, 600);
-          } catch (_) {}
+          } catch (_) { }
         }
       }
     });
@@ -1715,7 +1734,7 @@
       if (elAwanInteraksi.setPointerCapture) {
         try {
           elAwanInteraksi.setPointerCapture(e.pointerId);
-        } catch (_) {}
+        } catch (_) { }
       }
       catatInteraksi();
     });
@@ -1780,7 +1799,7 @@
       if (elAwanInteraksi.releasePointerCapture) {
         try {
           elAwanInteraksi.releasePointerCapture(e.pointerId);
-        } catch (_) {}
+        } catch (_) { }
       }
 
       // Jika bukan geseran mengelus, anggap sebagai ketukan/klik
@@ -1896,4 +1915,5 @@
     }, 900);
   </script>
 </body>
+
 </html>

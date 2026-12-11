@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Awan Mendung Jadi Cerah</title>
+
+  <!-- Font Nunito dari Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --sky-top: #7b899c;
+      --sky-mid: #94a1b3;
+      --sky-bottom: #b3becd;
+      --text-main: #2d3548;
+      --text-soft: rgba(45, 53, 72, 0.78);
+      --bubble-bg: rgba(255, 252, 247, 0.94);
+      --bubble-shadow: rgba(45, 53, 72, 0.12);
+      --btn-bg: rgba(255, 252, 247, 0.86);
+      --btn-hover: rgba(255, 255, 255, 0.98);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text-main);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 100dvh;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 54%, var(--sky-bottom) 100%);
+      transition: color 0.6s ease;
+    }
+
+    /* Lapisan canvas hujan (di belakang awan) & partikel sentuh/pelangi (di depan) */
+    .canvas-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #canvas-hujan {
+      z-index: 2;
+    }
+
+    #canvas-partikel {
+      z-index: 6;
+    }
+
+    /* Cahaya hangat lembut dari atas saat awan mulai malu-malu */
+    .cahaya-langit {
+      position: fixed;
+      inset: -10%;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 72% 24%, rgba(255, 244, 196, 0.75) 0%, rgba(255, 224, 192, 0.32) 34%, rgba(255, 224, 192, 0) 68%);
+      will-change: opacity;
+    }
+
+    /* Header atas: judul kecil & tombol speaker */
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: max(14px, env(safe-area-inset-top)) 18px 8px;
+    }
+
+    .judul-game {
+      margin: 0;
+      font-size: clamp(0.95rem, 2.8vw, 1.12rem);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+      background: rgba(255, 252, 247, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(45, 53, 72, 0.07);
+    }
+
+    .btn-suara {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      min-height: 42px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--btn-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(45, 53, 72, 0.1);
+      cursor: pointer;
+      transition: transform 0.18s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .btn-suara:hover {
+      background: var(--btn-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-suara:active {
+      transform: scale(0.96);
+    }
+
+    .btn-suara svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .btn-suara.aktif {
+      background: rgba(255, 247, 224, 0.94);
+      box-shadow: 0 4px 16px rgba(240, 195, 118, 0.28);
+    }
+
+    /* Area panggung utama di tengah layar */
+    .panggung {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 20px 16px;
+    }
+
+    /* Pelangi & matahari di belakang awan */
+    .latar-awan {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: min(92vw, 440px);
+    }
+
+    .pelangi-svg {
+      position: absolute;
+      top: -46px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.95);
+      width: clamp(270px, 84vw, 420px);
+      height: auto;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 1;
+      transition: opacity 1.1s ease, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pelangi-svg.tampil {
+      opacity: 0.9;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .pelangi-busur {
+      fill: none;
+      stroke-linecap: round;
+      stroke-dasharray: 500;
+      stroke-dashoffset: 500;
+      transition: stroke-dashoffset 1.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pelangi-svg.tampil .pelangi-busur {
+      stroke-dashoffset: 0;
+    }
+
+    .pelangi-svg.tampil .busur-2 { transition-delay: 0.08s; }
+    .pelangi-svg.tampil .busur-3 { transition-delay: 0.16s; }
+    .pelangi-svg.tampil .busur-4 { transition-delay: 0.24s; }
+    .pelangi-svg.tampil .busur-5 { transition-delay: 0.32s; }
+
+    .matahari-wrap {
+      position: absolute;
+      top: 10px;
+      right: clamp(24px, 11vw, 72px);
+      width: clamp(64px, 16vw, 88px);
+      height: clamp(64px, 16vw, 88px);
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transform: translate(-12px, 18px) scale(0.82);
+      will-change: opacity, transform;
+    }
+
+    .matahari-sinar {
+      animation: putarPelan 24s linear infinite;
+      transform-origin: 50% 50%;
+    }
+
+    @keyframes putarPelan {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Burung kecil lewat di tahap tersenyum */
+    .burung-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+
+    .burung-wrap.aktif {
+      opacity: 1;
+    }
+
+    .burung {
+      position: absolute;
+      top: 22%;
+      left: -60px;
+      width: 34px;
+      height: 18px;
+      opacity: 0.72;
+      animation: burungTerbang 15s linear infinite;
+    }
+
+    .burung-2 {
+      top: 27%;
+      width: 26px;
+      animation-duration: 18s;
+      animation-delay: -6s;
+      opacity: 0.56;
+    }
+
+    @keyframes burungTerbang {
+      0% {
+        transform: translate3d(-10vw, 12px, 0) scale(0.95);
+      }
+      25% {
+        transform: translate3d(25vw, -8px, 0) scale(1);
+      }
+      50% {
+        transform: translate3d(55vw, 6px, 0) scale(0.96);
+      }
+      75% {
+        transform: translate3d(85vw, -10px, 0) scale(1);
+      }
+      100% {
+        transform: translate3d(115vw, 4px, 0) scale(0.95);
+      }
+    }
+
+    /* Balon teks di atas awan */
+    .balon-area {
+      position: relative;
+      z-index: 5;
+      min-height: 78px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: 10px;
+      padding: 0 8px;
+    }
+
+    .balon-teks {
+      position: relative;
+      max-width: min(84vw, 330px);
+      padding: 12px 18px;
+      border-radius: 22px;
+      background: var(--bubble-bg);
+      box-shadow: 0 8px 24px var(--bubble-shadow);
+      font-size: clamp(0.98rem, 3.4vw, 1.08rem);
+      font-weight: 700;
+      line-height: 1.45;
+      text-align: center;
+      color: var(--text-main);
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .balon-teks::after {
+      content: "";
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 9px 9px 0 9px;
+      border-style: solid;
+      border-color: var(--bubble-bg) transparent transparent transparent;
+    }
+
+    .balon-teks.tampil {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Wadah awan interaktif */
+    .awan-stage {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .awan-napas {
+      animation: awanMelayang 4.6s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    @keyframes awanMelayang {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-9px);
+      }
+    }
+
+    .awan-interaksi {
+      width: clamp(220px, 60vw, 300px);
+      touch-action: none;
+      cursor: grab;
+      will-change: transform;
+      transform-origin: 50% 62%;
+    }
+
+    .awan-interaksi.sedang-dielus {
+      cursor: grabbing;
+    }
+
+    .awan-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      filter: drop-shadow(0 16px 26px rgba(45, 53, 72, 0.16));
+    }
+
+    /* Petunjuk awal yang halus */
+    .petunjuk-awal {
+      margin-top: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-soft);
+      background: rgba(255, 252, 247, 0.5);
+      padding: 6px 14px;
+      border-radius: 999px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .petunjuk-awal.sembunyi {
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+    }
+
+    /* Tombol akhir saat pelangi (tahap 5) */
+    .aksi-akhir {
+      position: relative;
+      z-index: 7;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .aksi-akhir.tampil {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .btn-aksi {
+      border: none;
+      border-radius: 999px;
+      padding: 11px 20px;
+      min-height: 44px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: var(--text-main);
+      background: rgba(255, 252, 247, 0.94);
+      box-shadow: 0 6px 18px rgba(45, 53, 72, 0.12);
+      transition: transform 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-aksi:hover {
+      background: #ffffff;
+      transform: translateY(-2px);
+      box-shadow: 0 9px 22px rgba(45, 53, 72, 0.15);
+    }
+
+    .btn-aksi:active {
+      transform: scale(0.96);
+    }
+
+    .btn-aksi.utama {
+      background: #fff2c6;
+    }
+
+    .btn-aksi.utama:hover {
+      background: #ffeaab;
+    }
+
+    /* Tombol mini ulang setelah memilih "Elus lagi" */
+    .btn-ulang-kecil {
+      display: none;
+      margin-top: 10px;
+      border: none;
+      background: rgba(255, 252, 247, 0.58);
+      color: var(--text-soft);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-ulang-kecil.tampil {
+      display: inline-block;
+    }
+
+    .btn-ulang-kecil:hover {
+      background: rgba(255, 252, 247, 0.88);
+      color: var(--text-main);
+    }
+
+    /* Footer lembut */
+    .footer-halus {
+      position: relative;
+      z-index: 8;
+      text-align: center;
+      padding: 8px 20px max(14px, env(safe-area-inset-bottom));
+      font-size: clamp(0.76rem, 2.4vw, 0.84rem);
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--text-soft);
+    }
+
+    /* Hormati prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      .awan-napas,
+      .matahari-sinar,
+      .burung {
+        animation: none !important;
+      }
+
+      .pelangi-svg,
+      .pelangi-busur,
+      .balon-teks,
+      .aksi-akhir,
+      .burung-wrap {
+        transition-duration: 0.2s !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Kanvas hujan di belakang awan -->
+  <canvas id="canvas-hujan" class="canvas-layer" aria-hidden="true"></canvas>
+
+  <!-- Cahaya hangat tipis di latar langit -->
+  <div id="cahaya-langit" class="cahaya-langit" aria-hidden="true"></div>
+
+  <!-- Burung kecil lewat di tahap tersenyum -->
+  <div id="burung-wrap" class="burung-wrap" aria-hidden="true">
+    <svg class="burung" viewBox="0 0 40 20">
+      <path d="M2 12 Q10 2 20 11 Q30 2 38 12" fill="none" stroke="#536079" stroke-width="2.6" stroke-linecap="round" />
+    </svg>
+    <svg class="burung burung-2" viewBox="0 0 40 20">
+      <path d="M2 12 Q10 3 20 11 Q30 3 38 12" fill="none" stroke="#687691" stroke-width="2.4" stroke-linecap="round" />
+    </svg>
+  </div>
+
+  <!-- Bar atas: judul & tombol speaker -->
+  <header class="top-bar">
+    <h1 class="judul-game">Awan Mendung Jadi Cerah</h1>
+    <button id="btn-suara" class="btn-suara aktif" type="button" aria-pressed="true" aria-label="Matikan suara dan musik latar">
+      <!-- Ikon speaker mati -->
+      <svg id="ikon-suara-mati" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: none;" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="22" y1="9" x2="16" y2="15" />
+        <line x1="16" y1="9" x2="22" y2="15" />
+      </svg>
+      <!-- Ikon speaker menyala (default aktif) -->
+      <svg id="ikon-suara-nyala" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+      <span id="label-suara">Suara nyala</span>
+    </button>
+  </header>
+
+  <!-- Panggung utama -->
+  <main class="panggung">
+    <div class="latar-awan">
+      <!-- Pelangi pastel tahap 5 -->
+      <svg id="pelangi-svg" class="pelangi-svg" viewBox="0 0 360 200" aria-hidden="true">
+        <path class="pelangi-busur busur-1" d="M 32 182 A 148 148 0 0 1 328 182" stroke="#f7b2bd" stroke-width="15" />
+        <path class="pelangi-busur busur-2" d="M 47 182 A 133 133 0 0 1 313 182" stroke="#fbd1a2" stroke-width="15" />
+        <path class="pelangi-busur busur-3" d="M 62 182 A 118 118 0 0 1 298 182" stroke="#f9ecaa" stroke-width="15" />
+        <path class="pelangi-busur busur-4" d="M 77 182 A 103 103 0 0 1 283 182" stroke="#bce5c7" stroke-width="15" />
+        <path class="pelangi-busur busur-5" d="M 92 182 A 88 88 0 0 1 268 182" stroke="#b6dbf7" stroke-width="15" />
+      </svg>
+
+      <!-- Matahari kuning mentega yang mengintip -->
+      <div id="matahari-wrap" class="matahari-wrap" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <g class="matahari-sinar" stroke="#ffe79e" stroke-width="4.5" stroke-linecap="round">
+            <line x1="50" y1="8" x2="50" y2="17" />
+            <line x1="50" y1="83" x2="50" y2="92" />
+            <line x1="8" y1="50" x2="17" y2="50" />
+            <line x1="83" y1="50" x2="92" y2="50" />
+            <line x1="20" y1="20" x2="27" y2="27" />
+            <line x1="73" y1="73" x2="80" y2="80" />
+            <line x1="80" y1="20" x2="73" y2="27" />
+            <line x1="27" y1="73" x2="20" y2="80" />
+          </g>
+          <circle cx="50" cy="50" r="24" fill="#ffe9a6" />
+          <circle cx="50" cy="50" r="19" fill="#fff2c2" opacity="0.7" />
+        </svg>
+      </div>
+
+      <!-- Balon teks -->
+      <div class="balon-area">
+        <div id="balon-teks" class="balon-teks" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Karakter awan SVG -->
+      <div class="awan-stage">
+        <div class="awan-napas">
+          <div id="awan-interaksi" class="awan-interaksi" role="button" tabindex="0" aria-label="Awan mendung, ketuk atau elus untuk membuatnya tenang">
+            <svg id="awan-svg" class="awan-svg" viewBox="0 0 280 210">
+              <defs>
+                <linearGradient id="grad-awan" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop id="awan-stop-atas" offset="0%" stop-color="#7c8799" />
+                  <stop id="awan-stop-bawah" offset="100%" stop-color="#606b7d" />
+                </linearGradient>
+              </defs>
+
+              <!-- Bentuk badan awan bulat gemuk -->
+              <path
+                id="badan-awan"
+                d="M 74 162
+                   C 40 162, 22 140, 26 114
+                   C 29 94, 46 81, 66 80
+                   C 68 50, 94 30, 126 32
+                   C 141 18, 174 20, 190 42
+                   C 214 40, 236 58, 236 82
+                   C 254 88, 262 110, 254 132
+                   C 246 154, 224 162, 198 162
+                   Z"
+                fill="url(#grad-awan)"
+              />
+
+              <!-- Sorotan lembut di bagian atas awan -->
+              <path
+                d="M 86 58 C 102 42, 128 40, 145 48"
+                fill="none"
+                stroke="#ffffff"
+                stroke-width="6"
+                stroke-linecap="round"
+                opacity="0.26"
+              />
+
+              <!-- Pipi merona pastel -->
+              <g id="pipi-merona" opacity="0">
+                <ellipse cx="88" cy="121" rx="14" ry="8.5" fill="#f7a8a3" />
+                <ellipse cx="192" cy="121" rx="14" ry="8.5" fill="#f7a8a3" />
+              </g>
+
+              <!-- Wajah (mata + mulut) yang bisa menoleh pelan saat diam -->
+              <g id="wajah-awan">
+                <!-- Mata terbuka -->
+                <g id="mata-terbuka">
+                  <!-- Mata kiri -->
+                  <g transform="translate(108, 102)">
+                    <circle cx="0" cy="0" r="12.5" fill="#2a3145" />
+                    <g id="pupil-kiri">
+                      <circle cx="-3.6" cy="-4.2" r="4.2" fill="#ffffff" />
+                      <circle cx="4.2" cy="4.2" r="2.1" fill="#ffffff" opacity="0.88" />
+                    </g>
+                    <!-- Kelopak sayu untuk tahap murung -->
+                    <path id="kelopak-kiri" d="M -14 -13 L 14 -13 L 14 -3 Q 0 -1 -14 -7 Z" fill="#717c8f" opacity="1" />
+                  </g>
+
+                  <!-- Mata kanan -->
+                  <g transform="translate(172, 102)">
+                    <circle cx="0" cy="0" r="12.5" fill="#2a3145" />
+                    <g id="pupil-kanan">
+                      <circle cx="-3.6" cy="-4.2" r="4.2" fill="#ffffff" />
+                      <circle cx="4.2" cy="4.2" r="2.1" fill="#ffffff" opacity="0.88" />
+                    </g>
+                    <!-- Kelopak sayu untuk tahap murung -->
+                    <path id="kelopak-kanan" d="M -14 -13 L 14 -13 L 14 -7 Q 0 -1 -14 -3 Z" fill="#717c8f" opacity="1" />
+                  </g>
+                </g>
+
+                <!-- Mata memejam nyaman saat dielus -->
+                <g id="mata-pejam" opacity="0">
+                  <path d="M 96 102 Q 108 112 120 102" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                  <path d="M 160 102 Q 172 112 184 102" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                </g>
+
+                <!-- Mata tertawa geli -->
+                <g id="mata-geli" opacity="0">
+                  <path d="M 97 104 Q 108 93 119 104" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                  <path d="M 161 104 Q 172 93 183 104" fill="none" stroke="#2a3145" stroke-width="3.6" stroke-linecap="round" />
+                </g>
+
+                <!-- Mulut ekspresif -->
+                <path
+                  id="mulut-awan"
+                  d="M 126 128 Q 140 118 154 128"
+                  fill="none"
+                  stroke="#2a3145"
+                  stroke-width="3.8"
+                  stroke-linecap="round"
+                />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Petunjuk awal -->
+      <p id="petunjuk-awal" class="petunjuk-awal">Ketuk atau elus pelan-pelan ya</p>
+
+      <!-- Tombol akhir saat mencapai Pelangi (100) -->
+      <div id="aksi-akhir" class="aksi-akhir">
+        <button id="btn-elus-lagi" class="btn-aksi utama" type="button">Elus lagi</button>
+        <button id="btn-mulai-awal" class="btn-aksi" type="button">Mulai dari awal</button>
+      </div>
+
+      <!-- Tombol kecil setelah pengguna memilih "Elus lagi" -->
+      <button id="btn-ulang-kecil" class="btn-ulang-kecil" type="button">Mulai dari awal</button>
+    </div>
+  </main>
+
+  <!-- Footer lembut -->
+  <footer class="footer-halus">
+    Kalau hari-harimu terasa terlalu berat, bicara dengan orang yang kamu percaya itu tidak apa-apa.
+  </footer>
+
+  <!-- Kanvas partikel: kilau sentuhan & kelopak/bintang pelangi -->
+  <canvas id="canvas-partikel" class="canvas-layer" aria-hidden="true"></canvas>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI GAME (ubah teks, warna, kecepatan, musik latar, & fade di sini)
+    // =========================================================================
+    const KONFIGURASI = {
+      // Musik latar (file berada satu folder dengan file HTML ini)
+      MUSIK_LATAR: "kalank-instrumental.mp3",
+      VOLUME_MUSIK: 0.35,        // Pelan agar efek suara tetap terdengar jelas (0.0 - 1.0)
+      DURASI_FADE_IN_MS: 2000,   // Fade-in 2 detik saat suara dinyalakan
+      DURASI_FADE_OUT_MS: 1000,  // Fade-out 1 detik lalu pause saat di-mute
+
+      // Kecepatan & aturan interaksi
+      KECEPATAN: {
+        ketukMin: 3,                 // Tambahan kehangatan minimal tiap ketukan
+        ketukMax: 5,                 // Tambahan kehangatan maksimal tiap ketukan
+        elusPerDetik: 10,            // Kenaikan kehangatan per detik saat digeser/dielus
+        batasKetukCepat: 6,          // Lebih dari 6 ketukan dalam jendela waktu memicu geli
+        jendelaKetukCepatMs: 2000,   // Jendela waktu deteksi ketukan cepat (2 detik)
+        waktuDiamMs: 8000,           // Diam 8 detik -> awan menoleh & menyapa
+        mulaiTurunMs: 12000,         // Setelah diam cukup lama, kehangatan turun pelan
+        turunPerDetik: 0.55,         // Penurunan sangat pelan agar tidak terasa menghukum
+        batasMinimalTurun: 21        // Tidak akan turun kembali ke tahap 1 (0-20)
+      },
+
+      // Palet warna pastel per tahap (nilai kehangatan 0 - 100)
+      WARNA: {
+        langitAtas: {
+          murung: "#7a889b",
+          gerimis: "#8ea2b8",
+          malu: "#a9c5df",
+          tersenyum: "#b3dbf5",
+          pelangi: "#b7e1fb"
+        },
+        langitTengah: {
+          murung: "#93a0b2",
+          gerimis: "#abc0d3",
+          malu: "#d4dce8",
+          tersenyum: "#e4eef7",
+          pelangi: "#eef6fc"
+        },
+        langitBawah: {
+          murung: "#b1bccb",
+          gerimis: "#c9d4df",
+          malu: "#f7dfd2",
+          tersenyum: "#fff0cf",
+          pelangi: "#fff5d8"
+        },
+        awanAtas: {
+          murung: "#7a8597",
+          gerimis: "#9aa5b7",
+          malu: "#d7dde7",
+          tersenyum: "#fffdf9",
+          pelangi: "#ffffff"
+        },
+        awanBawah: {
+          murung: "#5e697b",
+          gerimis: "#7e8a9c",
+          malu: "#bac4d4",
+          tersenyum: "#edf2f8",
+          pelangi: "#f4f7fb"
+        },
+        partikelPelangi: ["#fff3b8", "#ffd4c2", "#f9c6d4", "#cce8ff", "#d4f2d8"],
+        kilauSentuh: ["#fff7d1", "#ffe4c4", "#e3f3ff", "#ffffff"]
+      },
+
+      // Kalimat acak per tahap & situasi
+      TEKS: {
+        murung: [
+          "...",
+          "Hari ini berat ya.",
+          "Aku juga lagi mendung."
+        ],
+        gerimis: [
+          "Hmm, enak juga dielus...",
+          "Hujan itu boleh kok, nggak apa-apa.",
+          "Pelan-pelan aja ya."
+        ],
+        maluMalu: [
+          "Kamu sabar banget ya.",
+          "Aku mulai agak enakan.",
+          "Makasih ya sudah di sini."
+        ],
+        tersenyum: [
+          "Makasih sudah nemenin.",
+          "Mendung nggak selamanya, tapi pelan-pelan juga nggak apa-apa.",
+          "Kamu hebat sudah sampai sini."
+        ],
+        pelangi: [
+          "Lihat deh, ada pelangi. Kita berdua yang bikin.",
+          "Kapan pun kamu butuh teman mendung, aku di sini."
+        ],
+        geli: [
+          "Hihihi, geli!",
+          "Pelan-pelan dong!"
+        ],
+        diam: "Aku masih di sini kok."
+      }
+    };
+
+    // =========================================================================
+    // UTILITAS WARNA & INTERPOLASI
+    // =========================================================================
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function hexKeRgb(hex) {
+      const bersih = hex.replace("#", "");
+      const num = parseInt(bersih, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function lerpWarna(hexA, hexB, t) {
+      const a = hexKeRgb(hexA);
+      const b = hexKeRgb(hexB);
+      const r = Math.round(lerp(a.r, b.r, t));
+      const g = Math.round(lerp(a.g, b.g, t));
+      const bl = Math.round(lerp(a.b, b.b, t));
+      return `rgb(${r}, ${g}, ${bl})`;
+    }
+
+    // Interpolasi multi-titik berdasarkan nilai kehangatan visual (0 - 100)
+    function warnaDariKehangatan(peta, w) {
+      if (w <= 25) return lerpWarna(peta.murung, peta.gerimis, w / 25);
+      if (w <= 55) return lerpWarna(peta.gerimis, peta.malu, (w - 25) / 30);
+      if (w <= 85) return lerpWarna(peta.malu, peta.tersenyum, (w - 55) / 30);
+      return lerpWarna(peta.tersenyum, peta.pelangi, (w - 85) / 15);
+    }
+
+    // =========================================================================
+    // REFERENSI ELEMEN DOM
+    // =========================================================================
+    const rootStyle = document.documentElement.style;
+    const canvasHujan = document.getElementById("canvas-hujan");
+    const ctxHujan = canvasHujan.getContext("2d");
+    const canvasPartikel = document.getElementById("canvas-partikel");
+    const ctxPartikel = canvasPartikel.getContext("2d");
+
+    const elCahaya = document.getElementById("cahaya-langit");
+    const elBurungWrap = document.getElementById("burung-wrap");
+    const elPelangi = document.getElementById("pelangi-svg");
+    const elMatahari = document.getElementById("matahari-wrap");
+
+    const elBalon = document.getElementById("balon-teks");
+    const elAwanInteraksi = document.getElementById("awan-interaksi");
+    const elAwanStopAtas = document.getElementById("awan-stop-atas");
+    const elAwanStopBawah = document.getElementById("awan-stop-bawah");
+    const elPipi = document.getElementById("pipi-merona");
+    const elWajah = document.getElementById("wajah-awan");
+    const elMataTerbuka = document.getElementById("mata-terbuka");
+    const elMataPejam = document.getElementById("mata-pejam");
+    const elMataGeli = document.getElementById("mata-geli");
+    const elKelopakKiri = document.getElementById("kelopak-kiri");
+    const elKelopakKanan = document.getElementById("kelopak-kanan");
+    const elPupilKiri = document.getElementById("pupil-kiri");
+    const elPupilKanan = document.getElementById("pupil-kanan");
+    const elMulut = document.getElementById("mulut-awan");
+
+    const elPetunjuk = document.getElementById("petunjuk-awal");
+    const elAksiAkhir = document.getElementById("aksi-akhir");
+    const btnElusLagi = document.getElementById("btn-elus-lagi");
+    const btnMulaiAwal = document.getElementById("btn-mulai-awal");
+    const btnUlangKecil = document.getElementById("btn-ulang-kecil");
+
+    const btnSuara = document.getElementById("btn-suara");
+    const ikonMati = document.getElementById("ikon-suara-mati");
+    const ikonNyala = document.getElementById("ikon-suara-nyala");
+    const labelSuara = document.getElementById("label-suara");
+
+    const mediaReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduceMotion = mediaReducedMotion.matches;
+    mediaReducedMotion.addEventListener("change", (e) => {
+      reduceMotion = e.matches;
+    });
+
+    // =========================================================================
+    // STATE PERMAINAN
+    // =========================================================================
+    const state = {
+      kehangatan: 0,           // Nilai logis 0 - 100
+      kehangatanVisual: 0,     // Nilai halus yang mengejar kehangatan
+      pernahKeluarTahap1: false,
+      pelangiTercapai: false,
+      modeElusLagi: false,
+      sudahBerinteraksi: false,
+
+      // Interaksi pointer
+      sedangMenekan: false,
+      sedangMengelus: false,
+      pointerIdAktif: null,
+      posisiAwalX: 0,
+      posisiAwalY: 0,
+      posisiTerakhirX: 0,
+      posisiTerakhirY: 0,
+      jarakGeser: 0,
+      waktuElusSuaraTerakhir: 0,
+      waktuElusPartikelTerakhir: 0,
+      waktuTeksElusTerakhir: 0,
+
+      // Deteksi ketuk cepat & diam
+      riwayatKetukan: [],
+      geliSampai: 0,
+      interaksiTerakhir: performance.now(),
+      sudahMenolehDiam: false,
+
+      // Fisika squish lembut
+      scaleX: 1,
+      scaleY: 1,
+      velScaleX: 0,
+      velScaleY: 0,
+      miringTarget: 0,
+      miringSaatIni: 0,
+      menolehX: 0,
+
+      // Teks balon
+      teksTerakhir: "",
+      timerTeks: null
+    };
+
+    // Menentukan nama tahap berdasarkan nilai kehangatan
+    function ambilTahap(nilai) {
+      if (nilai <= 20) return "murung";
+      if (nilai <= 45) return "gerimis";
+      if (nilai <= 70) return "maluMalu";
+      if (nilai < 100) return "tersenyum";
+      return "pelangi";
+    }
+
+    // =========================================================================
+    // SISTEM AUDIO: WEB AUDIO API (EFEK) + HTML5 AUDIO (MUSIK LATAR)
+    // =========================================================================
+    const audioManager = {
+      suaraAktif: true,
+      ctx: null,
+      sfxGain: null,
+      rainGain: null,
+      rainStarted: false,
+      menungguGesturPertama: false,
+
+      // Musik latar
+      musik: null,
+      musikTersedia: true,
+      fadeTimer: null,
+      volumeSaatIni: 0,
+
+      inisialisasiMusik() {
+        if (this.musik) return;
+        try {
+          const audio = new Audio();
+          audio.src = KONFIGURASI.MUSIK_LATAR;
+          audio.loop = true;
+          audio.preload = "auto";
+          audio.volume = 0;
+
+          // Jika file gagal dimuat / tidak ditemukan, diam saja tanpa error
+          audio.addEventListener("error", () => {
+            this.musikTersedia = false;
+          });
+
+          this.musik = audio;
+        } catch (_) {
+          this.musikTersedia = false;
+        }
+      },
+
+      inisialisasiWebAudio() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.sfxGain = this.ctx.createGain();
+          this.sfxGain.gain.value = 0;
+          this.sfxGain.connect(this.ctx.destination);
+          this.mulaiSuaraHujan();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      mulaiSuaraHujan() {
+        if (!this.ctx || this.rainStarted) return;
+        this.rainStarted = true;
+
+        // Buat buffer white/brown noise lembut 2 detik untuk suara hujan
+        const sampleRate = this.ctx.sampleRate;
+        const panjang = sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, panjang, sampleRate);
+        const data = buffer.getChannelData(0);
+
+        let lastOut = 0;
+        for (let i = 0; i < panjang; i++) {
+          const white = Math.random() * 2 - 1;
+          lastOut = (lastOut + 0.04 * white) / 1.04;
+          data[i] = lastOut * 2.4 + white * 0.14;
+        }
+
+        const sumber = this.ctx.createBufferSource();
+        sumber.buffer = buffer;
+        sumber.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 950;
+        filter.Q.value = 0.5;
+
+        this.rainGain = this.ctx.createGain();
+        this.rainGain.gain.value = 0;
+
+        sumber.connect(filter);
+        filter.connect(this.rainGain);
+        this.rainGain.connect(this.sfxGain);
+        sumber.start();
+      },
+
+      perbaruiVolumeHujan(kehangatanVisual) {
+        if (!this.ctx || !this.rainGain) return;
+        const faktorHujan = clamp(1 - kehangatanVisual / 46, 0, 1);
+        const target = this.suaraAktif ? faktorHujan * 0.22 : 0;
+        const now = this.ctx.currentTime;
+        this.rainGain.gain.setTargetAtTime(target, now, 0.15);
+      },
+
+      putarPluk(lebihTinggi = false) {
+        if (!this.suaraAktif || !this.ctx || !this.sfxGain) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        const baseFreq = lebihTinggi ? 440 : 320 + Math.random() * 55;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.055);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.13);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      },
+
+      putarChimePelangi() {
+        if (!this.suaraAktif || !this.ctx || !this.sfxGain) return;
+        const now = this.ctx.currentTime;
+        // Nada hangat lembut (C5 - E5 - G5 - B5 - D6)
+        const nada = [523.25, 659.25, 783.99, 987.77, 1174.66];
+
+        nada.forEach((freq, idx) => {
+          const tMulai = now + idx * 0.13;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, tMulai);
+
+          gain.gain.setValueAtTime(0.0001, tMulai);
+          gain.gain.linearRampToValueAtTime(0.085, tMulai + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0005, tMulai + 2.1);
+
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(tMulai);
+          osc.stop(tMulai + 2.2);
+        });
+      },
+
+      hentikanFadeMusik() {
+        if (this.fadeTimer) {
+          clearInterval(this.fadeTimer);
+          this.fadeTimer = null;
+        }
+      },
+
+      fadeMusikKe(targetVolume, durasiMs, selesaiCb) {
+        this.hentikanFadeMusik();
+        if (!this.musik || !this.musikTersedia) {
+          if (selesaiCb) selesaiCb();
+          return;
+        }
+
+        const awalVolume = this.volumeSaatIni;
+        const selisih = targetVolume - awalVolume;
+        const waktuMulai = performance.now();
+
+        if (durasiMs <= 0 || Math.abs(selisih) < 0.001) {
+          this.volumeSaatIni = targetVolume;
+          this.musik.volume = clamp(targetVolume, 0, 1);
+          if (selesaiCb) selesaiCb();
+          return;
+        }
+
+        this.fadeTimer = setInterval(() => {
+          const progres = clamp((performance.now() - waktuMulai) / durasiMs, 0, 1);
+          this.volumeSaatIni = awalVolume + selisih * progres;
+          if (this.musik) {
+            this.musik.volume = clamp(this.volumeSaatIni, 0, 1);
+          }
+          if (progres >= 1) {
+            this.hentikanFadeMusik();
+            if (selesaiCb) selesaiCb();
+          }
+        }, 30);
+      },
+
+      nyalakanSuara() {
+        this.suaraAktif = true;
+        this.inisialisasiWebAudio();
+        this.inisialisasiMusik();
+
+        if (this.ctx) {
+          if (this.ctx.state === "suspended") {
+            this.pasangPembukaAutoplay();
+          }
+          if (this.sfxGain) {
+            const now = this.ctx.currentTime;
+            this.sfxGain.gain.cancelScheduledValues(now);
+            this.sfxGain.gain.setTargetAtTime(1, now, 0.08);
+            this.perbaruiVolumeHujan(state.kehangatanVisual);
+          }
+        }
+
+        if (this.musik && this.musikTersedia) {
+          try {
+            if (!this.musik.paused) {
+              this.lepasPembukaAutoplay();
+              this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
+              return;
+            }
+            this.musik.volume = clamp(this.volumeSaatIni, 0, 1);
+            const janjiPlay = this.musik.play();
+            if (janjiPlay && typeof janjiPlay.then === "function") {
+              janjiPlay
+                .then(() => {
+                  this.lepasPembukaAutoplay();
+                  if (this.suaraAktif) {
+                    this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
+                  }
+                })
+                .catch(() => {
+                  // Jika browser menahan autoplay saat halaman baru dibuka,
+                  // aktifkan otomatis begitu pengguna menyentuh/mengetuk layar
+                  this.pasangPembukaAutoplay();
+                });
+            } else {
+              this.lepasPembukaAutoplay();
+              this.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, KONFIGURASI.DURASI_FADE_IN_MS);
+            }
+          } catch (_) {
+            this.pasangPembukaAutoplay();
+          }
+        }
+      },
+
+      lepasPembukaAutoplay() {
+        if (!this.menungguGesturPertama || !this._pembukaFn) return;
+        this.menungguGesturPertama = false;
+        document.removeEventListener("pointerdown", this._pembukaFn, true);
+        document.removeEventListener("keydown", this._pembukaFn, true);
+        this._pembukaFn = null;
+      },
+
+      pasangPembukaAutoplay() {
+        if (this.menungguGesturPertama) return;
+        this.menungguGesturPertama = true;
+
+        this._pembukaFn = (e) => {
+          if (e.target && typeof e.target.closest === "function" && e.target.closest("#btn-suara")) {
+            return;
+          }
+          if (!this.suaraAktif) {
+            this.lepasPembukaAutoplay();
+            return;
+          }
+          this.nyalakanSuara();
+          if (this.ctx && this.ctx.state === "running" && (!this.musik || !this.musikTersedia || !this.musik.paused)) {
+            this.lepasPembukaAutoplay();
+          }
+        };
+
+        document.addEventListener("pointerdown", this._pembukaFn, true);
+        document.addEventListener("keydown", this._pembukaFn, true);
+      },
+
+      matikanSuara() {
+        this.suaraAktif = false;
+        this.lepasPembukaAutoplay();
+
+        if (this.ctx && this.sfxGain) {
+          const now = this.ctx.currentTime;
+          this.sfxGain.gain.cancelScheduledValues(now);
+          this.sfxGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+
+        if (this.musik && this.musikTersedia) {
+          this.fadeMusikKe(0, KONFIGURASI.DURASI_FADE_OUT_MS, () => {
+            if (!this.suaraAktif && this.musik) {
+              try {
+                this.musik.pause();
+              } catch (_) {}
+            }
+          });
+        }
+      },
+
+      toggle() {
+        if (this.suaraAktif) {
+          this.matikanSuara();
+        } else {
+          this.nyalakanSuara();
+        }
+        perbaruiTombolSuara();
+      }
+    };
+
+    // Mulai suara & musik secara default saat halaman dibuka
+    audioManager.nyalakanSuara();
+    perbaruiTombolSuara();
+
+    function perbaruiTombolSuara() {
+      const aktif = audioManager.suaraAktif;
+      btnSuara.classList.toggle("aktif", aktif);
+      btnSuara.setAttribute("aria-pressed", String(aktif));
+      btnSuara.setAttribute("aria-label", aktif ? "Matikan suara dan musik latar" : "Nyalakan suara dan musik latar");
+      ikonMati.style.display = aktif ? "none" : "block";
+      ikonNyala.style.display = aktif ? "block" : "none";
+      labelSuara.textContent = aktif ? "Suara nyala" : "Suara mati";
+    }
+
+    btnSuara.addEventListener("click", () => {
+      audioManager.toggle();
+    });
+
+    // Jeda musik & efek saat tab tidak aktif, lanjutkan saat aktif kembali jika suara menyala
+    document.addEventListener("visibilitychange", () => {
+      if (!audioManager.suaraAktif) return;
+
+      if (document.hidden) {
+        audioManager.hentikanFadeMusik();
+        if (audioManager.musik && audioManager.musikTersedia) {
+          try {
+            audioManager.musik.pause();
+          } catch (_) {}
+        }
+        if (audioManager.ctx && audioManager.ctx.state === "running") {
+          audioManager.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if (audioManager.ctx && audioManager.ctx.state === "suspended") {
+          audioManager.ctx.resume().catch(() => {});
+        }
+        if (audioManager.musik && audioManager.musikTersedia) {
+          try {
+            const p = audioManager.musik.play();
+            if (p && typeof p.catch === "function") {
+              p.catch(() => {});
+            }
+            audioManager.fadeMusikKe(KONFIGURASI.VOLUME_MUSIK, 600);
+          } catch (_) {}
+        }
+      }
+    });
+
+    // =========================================================================
+    // BALON TEKS
+    // =========================================================================
+    function pilihAcak(daftar) {
+      if (!Array.isArray(daftar)) return daftar;
+      if (daftar.length === 1) return daftar[0];
+      const kandidat = daftar.filter((t) => t !== state.teksTerakhir);
+      const sumber = kandidat.length > 0 ? kandidat : daftar;
+      return sumber[Math.floor(Math.random() * sumber.length)];
+    }
+
+    function tampilkanTeks(teks, durasiMs = 4000) {
+      state.teksTerakhir = teks;
+      elBalon.textContent = teks;
+      elBalon.classList.add("tampil");
+
+      if (state.timerTeks) {
+        clearTimeout(state.timerTeks);
+      }
+      state.timerTeks = setTimeout(() => {
+        elBalon.classList.remove("tampil");
+      }, durasiMs);
+    }
+
+    function tampilkanTeksTahap() {
+      const tahap = ambilTahap(state.kehangatan);
+      const kalimat = pilihAcak(KONFIGURASI.TEKS[tahap]);
+      const durasi = kalimat.length > 42 ? 5200 : 3900;
+      tampilkanTeks(kalimat, durasi);
+    }
+
+    // =========================================================================
+    // KANVAS HUJAN & PARTIKEL (BINTANG KECIL, KILAU, KELOPAK)
+    // =========================================================================
+    let lebarLayar = window.innerWidth;
+    let tinggiLayar = window.innerHeight;
+    const tetesHujan = [];
+    const partikelSentuh = [];
+    const partikelPelangi = [];
+
+    function aturUkuranKanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      lebarLayar = window.innerWidth;
+      tinggiLayar = window.innerHeight;
+
+      [canvasHujan, canvasPartikel].forEach((cvs) => {
+        cvs.width = Math.floor(lebarLayar * dpr);
+        cvs.height = Math.floor(tinggiLayar * dpr);
+        cvs.style.width = `${lebarLayar}px`;
+        cvs.style.height = `${tinggiLayar}px`;
+      });
+
+      ctxHujan.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctxPartikel.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    aturUkuranKanvas();
+    window.addEventListener("resize", aturUkuranKanvas);
+
+    function buatTetesHujan() {
+      return {
+        x: Math.random() * (lebarLayar + 80) - 40,
+        y: Math.random() * tinggiLayar,
+        panjang: 10 + Math.random() * 14,
+        kecepatan: 5.5 + Math.random() * 4.5,
+        opacity: 0.22 + Math.random() * 0.25
+      };
+    }
+
+    for (let i = 0; i < 72; i++) {
+      tetesHujan.push(buatTetesHujan());
+    }
+
+    function gambarBintangKilau(ctx, x, y, r, rotasi, warna, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotasi);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = warna;
+      ctx.beginPath();
+      // Bintang kilau 4 sudut yang lembut (tanpa bentuk hati)
+      const rDalam = r * 0.34;
+      for (let i = 0; i < 8; i++) {
+        const sudut = (i * Math.PI) / 4;
+        const rad = i % 2 === 0 ? r : rDalam;
+        const px = Math.cos(sudut) * rad;
+        const py = Math.sin(sudut) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function gambarKelopak(ctx, x, y, ukuran, rotasi, warna, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotasi);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = warna;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ukuran, ukuran * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function munculkanKilauSentuh(x, y, jumlah = 5) {
+      const batas = reduceMotion ? 10 : 32;
+      const banyaknya = reduceMotion ? Math.min(2, jumlah) : jumlah;
+      const palet = KONFIGURASI.WARNA.kilauSentuh;
+
+      for (let i = 0; i < banyaknya; i++) {
+        if (partikelSentuh.length >= batas) partikelSentuh.shift();
+        const sudut = Math.random() * Math.PI * 2;
+        const laju = 0.6 + Math.random() * 1.9;
+        partikelSentuh.push({
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 18,
+          vx: Math.cos(sudut) * laju,
+          vy: Math.sin(sudut) * laju - 0.9,
+          ukuran: 4.5 + Math.random() * 5.5,
+          rotasi: Math.random() * Math.PI,
+          vRotasi: (Math.random() - 0.5) * 0.08,
+          warna: palet[Math.floor(Math.random() * palet.length)],
+          umur: 0,
+          maksUmur: 36 + Math.random() * 20,
+          jenis: Math.random() < 0.72 ? "bintang" : "bulat"
+        });
+      }
+    }
+
+    function buatPartikelPelangi(acakY = false) {
+      const palet = KONFIGURASI.WARNA.partikelPelangi;
+      return {
+        x: Math.random() * lebarLayar,
+        y: acakY ? Math.random() * tinggiLayar : -16,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: 0.45 + Math.random() * 0.65,
+        goyangFase: Math.random() * Math.PI * 2,
+        ukuran: 4.5 + Math.random() * 5,
+        rotasi: Math.random() * Math.PI * 2,
+        vRotasi: (Math.random() - 0.5) * 0.03,
+        warna: palet[Math.floor(Math.random() * palet.length)],
+        jenis: Math.random() < 0.5 ? "kelopak" : "bintang",
+        alpha: 0.55 + Math.random() * 0.35
+      };
+    }
+
+    function updateDanGambarKanvas(kehangatanVisual) {
+      // 1. Kanvas Hujan
+      ctxHujan.clearRect(0, 0, lebarLayar, tinggiLayar);
+      const faktorHujan = clamp(1 - kehangatanVisual / 46, 0, 1);
+
+      if (faktorHujan > 0.01) {
+        const maksTetes = reduceMotion ? 22 : 72;
+        const jumlahAktif = Math.round(maksTetes * faktorHujan);
+
+        ctxHujan.strokeStyle = "rgba(232, 241, 252, 0.75)";
+        ctxHujan.lineCap = "round";
+        ctxHujan.lineWidth = 1.6;
+
+        for (let i = 0; i < jumlahAktif; i++) {
+          const drop = tetesHujan[i];
+          const kecepatanAktual = (reduceMotion ? drop.kecepatan * 0.45 : drop.kecepatan) * (0.55 + 0.45 * faktorHujan);
+          drop.y += kecepatanAktual;
+          drop.x -= kecepatanAktual * 0.14;
+
+          if (drop.y > tinggiLayar + 20 || drop.x < -30) {
+            drop.y = -20;
+            drop.x = Math.random() * (lebarLayar + 80) - 20;
+          }
+
+          ctxHujan.globalAlpha = drop.opacity * faktorHujan;
+          ctxHujan.beginPath();
+          ctxHujan.moveTo(drop.x, drop.y);
+          ctxHujan.lineTo(drop.x - 2.4, drop.y + drop.panjang);
+          ctxHujan.stroke();
+        }
+        ctxHujan.globalAlpha = 1;
+      }
+
+      // 2. Kanvas Partikel (Kilau sentuhan & Kelopak/Bintang Pelangi)
+      ctxPartikel.clearRect(0, 0, lebarLayar, tinggiLayar);
+
+      // Partikel sentuhan
+      for (let i = partikelSentuh.length - 1; i >= 0; i--) {
+        const p = partikelSentuh[i];
+        p.umur += 1;
+        if (p.umur >= p.maksUmur) {
+          partikelSentuh.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.025;
+        p.rotasi += p.vRotasi;
+
+        const rasioSisa = 1 - p.umur / p.maksUmur;
+        if (p.jenis === "bintang") {
+          gambarBintangKilau(ctxPartikel, p.x, p.y, p.ukuran * (0.7 + 0.4 * rasioSisa), p.rotasi, p.warna, rasioSisa * 0.92);
+        } else {
+          ctxPartikel.save();
+          ctxPartikel.globalAlpha = rasioSisa * 0.78;
+          ctxPartikel.fillStyle = p.warna;
+          ctxPartikel.beginPath();
+          ctxPartikel.arc(p.x, p.y, p.ukuran * 0.36, 0, Math.PI * 2);
+          ctxPartikel.fill();
+          ctxPartikel.restore();
+        }
+      }
+
+      // Partikel kelopak bunga / bintang kecil di tahap Pelangi (100)
+      const targetPelangi = state.pelangiTercapai ? (reduceMotion ? 10 : 26) : 0;
+      while (partikelPelangi.length < targetPelangi) {
+        partikelPelangi.push(buatPartikelPelangi(partikelPelangi.length < targetPelangi));
+      }
+      if (!state.pelangiTercapai && partikelPelangi.length > 0) {
+        partikelPelangi.length = 0;
+      }
+
+      for (let i = 0; i < partikelPelangi.length; i++) {
+        const p = partikelPelangi[i];
+        const faktorGerak = reduceMotion ? 0.35 : 1;
+        p.goyangFase += 0.025 * faktorGerak;
+        p.x += (p.vx + Math.sin(p.goyangFase) * 0.38) * faktorGerak;
+        p.y += p.vy * faktorGerak;
+        p.rotasi += p.vRotasi * faktorGerak;
+
+        if (p.y > tinggiLayar + 20) {
+          Object.assign(p, buatPartikelPelangi(false));
+        }
+
+        if (p.jenis === "kelopak") {
+          gambarKelopak(ctxPartikel, p.x, p.y, p.ukuran, p.rotasi, p.warna, p.alpha);
+        } else {
+          gambarBintangKilau(ctxPartikel, p.x, p.y, p.ukuran * 0.85, p.rotasi, p.warna, p.alpha);
+        }
+      }
+    }
+
+    // =========================================================================
+    // PEMBARUAN VISUAL AWAN, LANGIT, MATAHARI, DAN PELANGI
+    // =========================================================================
+    function updateVisual(w, sekarang) {
+      // Langit
+      rootStyle.setProperty("--sky-top", warnaDariKehangatan(KONFIGURASI.WARNA.langitAtas, w));
+      rootStyle.setProperty("--sky-mid", warnaDariKehangatan(KONFIGURASI.WARNA.langitTengah, w));
+      rootStyle.setProperty("--sky-bottom", warnaDariKehangatan(KONFIGURASI.WARNA.langitBawah, w));
+
+      // Badan awan & warna kelopak sayu
+      const warnaAtas = warnaDariKehangatan(KONFIGURASI.WARNA.awanAtas, w);
+      const warnaBawah = warnaDariKehangatan(KONFIGURASI.WARNA.awanBawah, w);
+      elAwanStopAtas.setAttribute("stop-color", warnaAtas);
+      elAwanStopBawah.setAttribute("stop-color", warnaBawah);
+      elKelopakKiri.setAttribute("fill", warnaAtas);
+      elKelopakKanan.setAttribute("fill", warnaAtas);
+
+      // Kelopak sayu memudar pelan dari kehangatan 0 sampai 38
+      const sayuOpacity = clamp(1 - w / 38, 0, 1);
+      elKelopakKiri.setAttribute("opacity", sayuOpacity.toFixed(3));
+      elKelopakKanan.setAttribute("opacity", sayuOpacity.toFixed(3));
+
+      // Pipi merona muncul lembut di tahap Malu-malu (mulai ~40)
+      const pipiOpacity = clamp((w - 38) / 28, 0, 0.82);
+      elPipi.setAttribute("opacity", pipiOpacity.toFixed(3));
+
+      // Cahaya tipis mengintip mulai tahap Malu-malu (~42+)
+      const cahayaOpacity = clamp((w - 40) / 45, 0, 0.88);
+      elCahaya.style.opacity = cahayaOpacity.toFixed(3);
+
+      // Matahari mengintip di tahap Tersenyum (mulai ~66+)
+      const matahariProgres = clamp((w - 65) / 22, 0, 1);
+      elMatahari.style.opacity = matahariProgres.toFixed(3);
+      const sunX = lerp(-14, 0, matahariProgres);
+      const sunY = lerp(22, 0, matahariProgres);
+      const sunScale = lerp(0.8, 1, matahariProgres);
+      elMatahari.style.transform = `translate(${sunX.toFixed(1)}px, ${sunY.toFixed(1)}px) scale(${sunScale.toFixed(3)})`;
+
+      // Burung kecil lewat di tahap Tersenyum (71+) & Pelangi
+      elBurungWrap.classList.toggle("aktif", w >= 70);
+
+      // Ekspresi mata: geli > elus > terbuka
+      const sedangGeli = sekarang < state.geliSampai;
+      if (sedangGeli) {
+        elMataTerbuka.setAttribute("opacity", "0");
+        elMataPejam.setAttribute("opacity", "0");
+        elMataGeli.setAttribute("opacity", "1");
+      } else if (state.sedangMengelus) {
+        elMataTerbuka.setAttribute("opacity", "0");
+        elMataPejam.setAttribute("opacity", "1");
+        elMataGeli.setAttribute("opacity", "0");
+      } else {
+        elMataTerbuka.setAttribute("opacity", "1");
+        elMataPejam.setAttribute("opacity", "0");
+        elMataGeli.setAttribute("opacity", "0");
+      }
+
+      // Bentuk mulut: interpolasi mulus dari cemberut -> datar -> senyum kecil -> senyum lebar
+      let x1, y1, cx, cy, x2, y2;
+      if (sedangGeli) {
+        // Mulut tertawa mungil saat geli
+        x1 = 127; y1 = 123; cx = 140; cy = 142; x2 = 153; y2 = 123;
+      } else if (w <= 30) {
+        const t = w / 30;
+        x1 = lerp(126, 128, t);
+        y1 = lerp(131, 127, t);
+        cx = 140;
+        cy = lerp(119, 127, t);
+        x2 = lerp(154, 152, t);
+        y2 = lerp(131, 127, t);
+      } else if (w <= 60) {
+        const t = (w - 30) / 30;
+        x1 = lerp(128, 128, t);
+        y1 = lerp(127, 125, t);
+        cx = 140;
+        cy = lerp(127, 134, t);
+        x2 = lerp(152, 152, t);
+        y2 = lerp(127, 125, t);
+      } else {
+        const t = clamp((w - 60) / 30, 0, 1);
+        x1 = lerp(128, 120, t);
+        y1 = lerp(125, 122, t);
+        cx = 140;
+        cy = lerp(134, 144, t);
+        x2 = lerp(152, 160, t);
+        y2 = lerp(125, 122, t);
+      }
+      elMulut.setAttribute(
+        "d",
+        `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`
+      );
+
+      // Menoleh pelan saat didiamkan 8 detik
+      const targetMenoleh = state.sudahMenolehDiam ? 5.5 : 0;
+      state.menolehX = lerp(state.menolehX, targetMenoleh, 0.06);
+      elWajah.setAttribute("transform", `translate(${state.menolehX.toFixed(2)}, 0)`);
+      elPupilKiri.setAttribute("transform", `translate(${(state.menolehX * 0.45).toFixed(2)}, 0)`);
+      elPupilKanan.setAttribute("transform", `translate(${(state.menolehX * 0.45).toFixed(2)}, 0)`);
+
+      // Fisika pegas squish & getar geli
+      const k = 0.16;
+      const redam = 0.74;
+      const targetScaleX = state.sedangMengelus ? 1.035 : 1;
+      const targetScaleY = state.sedangMengelus ? 0.965 : 1;
+
+      state.velScaleX = (state.velScaleX + (targetScaleX - state.scaleX) * k) * redam;
+      state.velScaleY = (state.velScaleY + (targetScaleY - state.scaleY) * k) * redam;
+      state.scaleX += state.velScaleX;
+      state.scaleY += state.velScaleY;
+
+      state.miringSaatIni = lerp(state.miringSaatIni, state.miringTarget, 0.14);
+
+      let getarX = 0;
+      let getarSudut = 0;
+      if (sedangGeli && !reduceMotion) {
+        getarX = Math.sin(sekarang * 0.055) * 4.5;
+        getarSudut = Math.sin(sekarang * 0.048) * 2.8;
+      }
+
+      elAwanInteraksi.style.transform =
+        `translate3d(${getarX.toFixed(2)}px, 0, 0) ` +
+        `rotate(${(state.miringSaatIni + getarSudut).toFixed(2)}deg) ` +
+        `scale(${state.scaleX.toFixed(4)}, ${state.scaleY.toFixed(4)})`;
+    }
+
+    // =========================================================================
+    // LOGIKA PERUBAHAN KEHANGATAN & TAHAP
+    // =========================================================================
+    function tambahKehangatan(jumlah) {
+      const tahapSebelum = ambilTahap(state.kehangatan);
+      state.kehangatan = clamp(state.kehangatan + jumlah, 0, 100);
+
+      if (state.kehangatan >= 21) {
+        state.pernahKeluarTahap1 = true;
+      }
+
+      const tahapSesudah = ambilTahap(state.kehangatan);
+
+      // Masuk ke tahap Pelangi (100) untuk pertama kali
+      if (state.kehangatan >= 100 && !state.pelangiTercapai) {
+        state.pelangiTercapai = true;
+        state.modeElusLagi = false;
+        elPelangi.classList.add("tampil");
+        elAksiAkhir.classList.add("tampil");
+        btnUlangKecil.classList.remove("tampil");
+        audioManager.putarChimePelangi();
+        tampilkanTeks(pilihAcak(KONFIGURASI.TEKS.pelangi), 5500);
+        return true;
+      }
+
+      return tahapSebelum !== tahapSesudah;
+    }
+
+    function catatInteraksi() {
+      state.interaksiTerakhir = performance.now();
+      state.sudahMenolehDiam = false;
+      if (!state.sudahBerinteraksi) {
+        state.sudahBerinteraksi = true;
+        elPetunjuk.classList.add("sembunyi");
+      }
+    }
+
+    function beriSquishKetuk() {
+      state.scaleX += 0.11;
+      state.scaleY -= 0.11;
+    }
+
+    function prosesKetukan(x, y) {
+      const sekarang = performance.now();
+      catatInteraksi();
+      beriSquishKetuk();
+      munculkanKilauSentuh(x, y, 6);
+
+      // Catat ketukan dalam 2 detik terakhir
+      state.riwayatKetukan = state.riwayatKetukan.filter(
+        (t) => sekarang - t <= KONFIGURASI.KECEPATAN.jendelaKetukCepatMs
+      );
+      state.riwayatKetukan.push(sekarang);
+
+      // Cek apakah mengetuk terlalu cepat (> 6 ketukan dalam 2 detik)
+      if (state.riwayatKetukan.length > KONFIGURASI.KECEPATAN.batasKetukCepat) {
+        state.geliSampai = sekarang + 1150;
+        audioManager.putarPluk(true);
+        tampilkanTeks(pilihAcak(KONFIGURASI.TEKS.geli), 2400);
+        return;
+      }
+
+      audioManager.putarPluk(false);
+      const { ketukMin, ketukMax } = KONFIGURASI.KECEPATAN;
+      const tambahan = ketukMin + Math.random() * (ketukMax - ketukMin);
+      const pindahTahap = tambahKehangatan(tambahan);
+
+      // Tampilkan kalimat balon teks (selalu muncul saat diketuk)
+      if (!state.pelangiTercapai || pindahTahap) {
+        tampilkanTeksTahap();
+      } else if (Math.random() < 0.7) {
+        tampilkanTeksTahap();
+      }
+    }
+
+    // =========================================================================
+    // EVENT POINTER (MENDUKUNG TOUCH & MOUSE SECARA HALUS)
+    // =========================================================================
+    elAwanInteraksi.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      state.sedangMenekan = true;
+      state.sedangMengelus = false;
+      state.pointerIdAktif = e.pointerId;
+      state.posisiAwalX = e.clientX;
+      state.posisiAwalY = e.clientY;
+      state.posisiTerakhirX = e.clientX;
+      state.posisiTerakhirY = e.clientY;
+      state.jarakGeser = 0;
+
+      if (elAwanInteraksi.setPointerCapture) {
+        try {
+          elAwanInteraksi.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+      catatInteraksi();
+    });
+
+    elAwanInteraksi.addEventListener("pointermove", (e) => {
+      if (!state.sedangMenekan || e.pointerId !== state.pointerIdAktif) return;
+
+      const dx = e.clientX - state.posisiTerakhirX;
+      const dy = e.clientY - state.posisiTerakhirY;
+      const langkah = Math.hypot(dx, dy);
+      state.posisiTerakhirX = e.clientX;
+      state.posisiTerakhirY = e.clientY;
+      state.jarakGeser += langkah;
+
+      // Jika sudah digeser minimal 10px, masuk mode mengelus
+      if (state.jarakGeser > 10) {
+        state.sedangMengelus = true;
+        elAwanInteraksi.classList.add("sedang-dielus");
+
+        // Miring halus ke arah posisi sentuhan
+        const rect = elAwanInteraksi.getBoundingClientRect();
+        const relatifX = clamp((e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2), -1, 1);
+        state.miringTarget = relatifX * 3.2;
+
+        const sekarang = performance.now();
+        catatInteraksi();
+
+        // Naikkan kehangatan seiring gerakan mengelus
+        const tambahan = Math.min(langkah, 28) * (KONFIGURASI.KECEPATAN.elusPerDetik / 180);
+        const pindahTahap = tambahKehangatan(tambahan);
+
+        // Kilau partikel lembut saat dielus
+        if (sekarang - state.waktuElusPartikelTerakhir > 110) {
+          state.waktuElusPartikelTerakhir = sekarang;
+          munculkanKilauSentuh(e.clientX, e.clientY, 3);
+        }
+
+        // Bunyi "pluk" pelan berkala saat dielus
+        if (sekarang - state.waktuElusSuaraTerakhir > 280) {
+          state.waktuElusSuaraTerakhir = sekarang;
+          audioManager.putarPluk(false);
+        }
+
+        // Munculkan teks lembut jika pindah tahap atau sudah lama tidak muncul
+        if (pindahTahap || (!elBalon.classList.contains("tampil") && sekarang - state.waktuTeksElusTerakhir > 4500)) {
+          state.waktuTeksElusTerakhir = sekarang;
+          tampilkanTeksTahap();
+        }
+      }
+    });
+
+    function akhiriSentuhan(e) {
+      if (!state.sedangMenekan || e.pointerId !== state.pointerIdAktif) return;
+
+      const tadiMengelus = state.sedangMengelus;
+      state.sedangMenekan = false;
+      state.sedangMengelus = false;
+      state.pointerIdAktif = null;
+      state.miringTarget = 0;
+      elAwanInteraksi.classList.remove("sedang-dielus");
+
+      if (elAwanInteraksi.releasePointerCapture) {
+        try {
+          elAwanInteraksi.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+
+      // Jika bukan geseran mengelus, anggap sebagai ketukan/klik
+      if (!tadiMengelus) {
+        prosesKetukan(e.clientX, e.clientY);
+      }
+    }
+
+    elAwanInteraksi.addEventListener("pointerup", akhiriSentuhan);
+    elAwanInteraksi.addEventListener("pointercancel", akhiriSentuhan);
+
+    // Dukungan keyboard (Enter / Spasi) untuk aksesibilitas
+    elAwanInteraksi.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        const rect = elAwanInteraksi.getBoundingClientRect();
+        prosesKetukan(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      }
+    });
+
+    // =========================================================================
+    // TOMBOL AKSI TAHAP PELANGI ("ELUS LAGI" & "MULAI DARI AWAL")
+    // =========================================================================
+    btnElusLagi.addEventListener("click", () => {
+      state.modeElusLagi = true;
+      elAksiAkhir.classList.remove("tampil");
+      btnUlangKecil.classList.add("tampil");
+      catatInteraksi();
+      audioManager.putarPluk(false);
+      tampilkanTeks(pilihAcak(KONFIGURASI.TEKS.pelangi), 4500);
+      // Musik latar tetap berjalan tanpa terputus
+    });
+
+    function mulaiDariAwal() {
+      state.kehangatan = 0;
+      state.pernahKeluarTahap1 = false;
+      state.pelangiTercapai = false;
+      state.modeElusLagi = false;
+      state.riwayatKetukan = [];
+      state.geliSampai = 0;
+      state.sudahMenolehDiam = false;
+      state.interaksiTerakhir = performance.now();
+
+      elPelangi.classList.remove("tampil");
+      elAksiAkhir.classList.remove("tampil");
+      btnUlangKecil.classList.remove("tampil");
+      elBalon.classList.remove("tampil");
+
+      audioManager.putarPluk(false);
+      setTimeout(() => {
+        if (state.kehangatan <= 20) {
+          tampilkanTeks(pilihAcak(KONFIGURASI.TEKS.murung), 3500);
+        }
+      }, 450);
+      // Musik latar tetap berjalan tanpa di-reset
+    }
+
+    btnMulaiAwal.addEventListener("click", mulaiDariAwal);
+    btnUlangKecil.addEventListener("click", mulaiDariAwal);
+
+    // =========================================================================
+    // LOOP ANIMASI UTAMA (60 FPS)
+    // =========================================================================
+    let waktuFrameSebelumnya = performance.now();
+
+    function loopUtama(sekarang) {
+      const dtDetik = Math.min((sekarang - waktuFrameSebelumnya) / 1000, 0.1);
+      waktuFrameSebelumnya = sekarang;
+
+      const lamaDiamMs = sekarang - state.interaksiTerakhir;
+
+      // Diam 8 detik: awan menoleh pelan dan menyapa
+      if (
+        !state.sedangMenekan &&
+        !state.sudahMenolehDiam &&
+        lamaDiamMs >= KONFIGURASI.KECEPATAN.waktuDiamMs
+      ) {
+        state.sudahMenolehDiam = true;
+        tampilkanTeks(KONFIGURASI.TEKS.diam, 4500);
+      }
+
+      // Jika tidak disentuh sangat lama, kehangatan turun sangat pelan
+      // tetapi tidak sampai kembali ke tahap 1 (atau jika sudah di tahap pelangi)
+      if (
+        !state.sedangMenekan &&
+        !state.pelangiTercapai &&
+        state.pernahKeluarTahap1 &&
+        lamaDiamMs >= KONFIGURASI.KECEPATAN.mulaiTurunMs &&
+        state.kehangatan > KONFIGURASI.KECEPATAN.batasMinimalTurun
+      ) {
+        state.kehangatan = Math.max(
+          KONFIGURASI.KECEPATAN.batasMinimalTurun,
+          state.kehangatan - KONFIGURASI.KECEPATAN.turunPerDetik * dtDetik
+        );
+      }
+
+      // Haluskan transisi visual menuju nilai kehangatan saat ini
+      state.kehangatanVisual = lerp(state.kehangatanVisual, state.kehangatan, 0.085);
+
+      updateVisual(state.kehangatanVisual, sekarang);
+      updateDanGambarKanvas(state.kehangatanVisual);
+      audioManager.perbaruiVolumeHujan(state.kehangatanVisual);
+
+      requestAnimationFrame(loopUtama);
+    }
+
+    // Mulai loop animasi & sapaan awal yang lembut
+    requestAnimationFrame(loopUtama);
+    setTimeout(() => {
+      if (!state.sudahBerinteraksi) {
+        tampilkanTeks(pilihAcak(KONFIGURASI.TEKS.murung), 4200);
+      }
+    }, 900);
+  </script>
+</body>
+</html>
